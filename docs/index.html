@@ -10,7 +10,10 @@
             padding: 16px 32px; font-size: 18px; border-radius: 24px; margin-top: 20px; border: none; cursor: pointer; }
     p { font-size: 16px; }
     .debug { font-size: 10px; color: #666; word-break: break-all; margin-top: 30px; }
-    input { width: 100%; padding: 12px; border-radius: 4px; border: 1px solid #444; background: #222; color: #fff; box-sizing: border-box; margin-top: 10px; }
+    input, textarea { width: 100%; padding: 12px; border-radius: 4px; border: 1px solid #444; background: #222; color: #fff; box-sizing: border-box; margin-top: 10px; }
+    textarea { min-height: 96px; font-family: monospace; font-size: 12px; word-break: break-all; }
+    .hint { font-size: 12px; color: #888; line-height: 1.5; }
+    button.btn.secondary { background: #333; }
     .settings { margin-bottom: 30px; padding: 20px; border: 1px solid #333; border-radius: 8px; text-align: left; }
     .settings label { font-size: 12px; color: #aaa; }
   </style>
@@ -26,6 +29,18 @@
 
   <p id="status">Connect your Spotify account</p>
   <div id="action"></div>
+
+  <div class="settings" style="margin-top: 30px;">
+    <label>Manual token paste</label>
+    <p class="hint">
+      Spotify login broken in the Pebble app browser? Open this page in your
+      regular browser, log in there, copy the token response it shows, then
+      paste it here in the Pebble app settings.
+    </p>
+    <textarea id="tokenPaste" placeholder="Paste token response here (JSON, pebblejs://close#… link, or a bare access token)"></textarea>
+    <button class="btn secondary" id="useTokenBtn">Use pasted token</button>
+  </div>
+
   <p id="debug" class="debug"></p>
 
   <script>
@@ -50,6 +65,54 @@
     function getActiveClientId() {
       return clientIdInput.value.trim() || sessionStorage.getItem('pkce_client_id') || DEFAULT_CLIENT_ID;
     }
+
+    // --- Manual token paste ---
+    // Accepts: the JSON token response shown after login in a regular
+    // browser, a full pebblejs://close#... link, URL-encoded JSON, raw
+    // Spotify token JSON (access_token/refresh_token), or a bare access
+    // token. Returns the payload the app expects, or throws with a reason.
+    function parsePastedToken(raw) {
+      var text = (raw || '').trim();
+      if (!text) throw new Error('Paste a token response first');
+      if (/[?&]code=/.test(text) && text.indexOf('{') === -1) {
+        throw new Error('That is an authorization code, not a token. Finish login in your regular browser and paste the token response it shows.');
+      }
+      var hash = text.indexOf('pebblejs://close#');
+      if (hash !== -1) text = text.substring(hash + 'pebblejs://close#'.length);
+      var data = null;
+      try { data = JSON.parse(text); } catch (e) {}
+      if (!data) {
+        try { data = JSON.parse(decodeURIComponent(text)); } catch (e) {}
+      }
+      if (!data) {
+        if (/^\S{20,}$/.test(text)) data = { token: text };
+        else throw new Error('Could not parse that as a token response');
+      }
+      var token = data.token || data.access_token;
+      if (!token) throw new Error('No access token found in pasted response');
+      var expiresIn = data.expiresIn || data.expires_in || 3600;
+      if (data.issuedAt) {
+        var elapsed = Math.floor((Date.now() - data.issuedAt) / 1000);
+        if (elapsed > 0) expiresIn = Math.max(60, expiresIn - elapsed);
+      }
+      return {
+        token: token,
+        refreshToken: data.refreshToken || data.refresh_token || '',
+        expiresIn: expiresIn,
+        clientId: data.clientId || data.client_id || getActiveClientId()
+      };
+    }
+
+    document.getElementById('useTokenBtn').onclick = function() {
+      try {
+        var result = parsePastedToken(document.getElementById('tokenPaste').value);
+        if (!result.clientId) throw new Error('Enter your Client ID above too — refresh needs it');
+        document.getElementById('status').textContent = 'Token accepted, returning to Pebble...';
+        window.location.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(result));
+      } catch (e) {
+        document.getElementById('status').textContent = e.message;
+      }
+    };
 
     // --- PKCE helpers ---
     function generateRandom(length) {
@@ -97,11 +160,27 @@
               token: data.access_token,
               refreshToken: data.refresh_token,
               expiresIn: data.expires_in || 3600,
-              clientId: getActiveClientId()
+              clientId: getActiveClientId(),
+              issuedAt: Date.now()
             });
             var closeUrl = 'pebblejs://close#' + encodeURIComponent(result);
             document.getElementById('status').textContent = 'Logged in to Spotify!';
-            document.getElementById('action').innerHTML = '<a class="btn" href="' + closeUrl + '">Return to Pebble</a>';
+            document.getElementById('action').innerHTML =
+              '<a class="btn" href="' + closeUrl + '">Return to Pebble</a>' +
+              '<p class="hint" style="margin-top:24px;">In a regular browser instead? Copy this token response and paste it into the manual token field in the Pebble app settings:</p>' +
+              '<textarea id="tokenResponse" readonly></textarea>' +
+              '<button class="btn secondary" id="copyTokenBtn">Copy token response</button>';
+            var ta = document.getElementById('tokenResponse');
+            ta.value = result;
+            document.getElementById('copyTokenBtn').onclick = function() {
+              ta.select();
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(result);
+              } else {
+                document.execCommand('copy');
+              }
+              document.getElementById('status').textContent = 'Token response copied — paste it in the Pebble app settings.';
+            };
           } else {
             document.getElementById('status').textContent = 'Token error: ' + xhr.status;
             debug.textContent = xhr.responseText;

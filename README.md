@@ -53,6 +53,11 @@ The app's settings open that page, and it is also the OAuth redirect URI.
 3. Open Settings on your phone for the Playback app
 4. Enter your Client ID and log in with Spotify
 
+If Spotify's login UI doesn't work in the Pebble app browser, open the
+config page in a regular browser, log in there, copy the token response it
+shows, and paste it into the **Manual token paste** field in the Pebble app
+settings.
+
 ## Controls
 
 | Action | Button |
