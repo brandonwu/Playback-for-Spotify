@@ -97,3 +97,37 @@ The build step reads `.env` and generates `src/pkjs/debug_env.js` (also gitignor
 ## License
 
 MIT
+
+## Spotify plugin (now playing for watchfaces)
+
+This pbw also carries a Pebble plugin serving the current Spotify track as
+`music/track` — the same source the built-in music plugin uses — so any
+watchface or app can show what's playing without its own Spotify login. It
+shares the token saved from this app's settings (log in once, above).
+
+One instance (the current track/episode) with properties `title`, `artist`,
+`album`, `name` (same as title) and `playing` (boolean + "Playing"/"Paused"),
+refreshed every 15s while subscribed. No instance when nothing is playing or
+no login is saved. Callers need the `ReadMusic` permission.
+
+From a watchface's PKJS:
+
+```js
+Pebble.subscribeToSource({
+  category: 'music',
+  item: 'track',
+  properties: ['title', 'artist', 'playing'],
+  // Pin this plugin so you always get Spotify, not the phone's music app:
+  plugin: '1c757a48-f5c3-4f59-bd13-5618d6750f73',
+  onData: ({ instances }) => {
+    const p = instances[0] && instances[0].properties;
+    const title = p ? p.title.longText.text : '';
+    const artist = p ? p.artist.longText.text : '';
+    // send title/artist to the watch with Pebble.sendAppMessage(...)
+  },
+  onError: (err) => console.log(err.code, err.message),
+});
+```
+
+Without the `plugin` pin you get whichever `music/track` source the user
+picked under Settings → Plugins → Preferred sources in the Pebble app.

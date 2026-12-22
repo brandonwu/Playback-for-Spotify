@@ -87,6 +87,46 @@
         "required": true
       }
     ],
-    "configPage": "https://brandonwu.github.io/Playback-for-Spotify/"
+    "configPage": "https://brandonwu.github.io/Playback-for-Spotify/",
+    "plugin": {
+      "description": "The song currently playing on Spotify: title, artist, album and whether it is playing, as music/track for watchfaces. Uses the login saved in Playback's settings.",
+      "script": "src/plugin/index.js",
+      "sources": [
+        {
+          "category": "music",
+          "items": [
+            "track"
+          ],
+          "properties": {
+            "name": [
+              "shortText",
+              "longText"
+            ],
+            "title": [
+              "shortText",
+              "longText"
+            ],
+            "artist": [
+              "shortText",
+              "longText"
+            ],
+            "album": [
+              "shortText",
+              "longText"
+            ],
+            "playing": [
+              "boolean",
+              "shortText"
+            ]
+          },
+          "supportsMultiple": false,
+          "callerPermissions": [
+            "ReadMusic"
+          ],
+          "suggestedRefreshIntervalSec": 15
+        }
+      ],
+      "actions": []
+    }
   }
 }
