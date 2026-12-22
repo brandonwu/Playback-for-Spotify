@@ -144,17 +144,42 @@ function init(onAuthChange) {
     Pebble.openURL(configUrl);
   });
 
+  function handleTokenData(data) {
+    if (!data || !data.token) return false;
+    saveToken(data.token, data.expiresIn || 3600, data.clientId, data.refreshToken);
+    console.log('[playback] Token and Refresh Token saved');
+    if (onAuthChange) onAuthChange(true);
+    return true;
+  }
+
+  // New-style settings page (configPage in package.json): the page messages
+  // PKJS directly while open and gets a reply, instead of relying on the
+  // legacy pebblejs://close response surviving the webview teardown.
+  Pebble.addEventListener('configmessage', function(e) {
+    var message = (e && e.data) || {};
+    if (message.type === 'getState') {
+      e.respond({
+        clientId: localStorage.getItem(CLIENT_ID_KEY) || '',
+        authenticated: isAuthenticated()
+      });
+    } else if (message.type === 'saveToken') {
+      var ok = handleTokenData(message);
+      e.respond({ ok: ok });
+    } else if (e.respond) {
+      e.respond({ ok: false });
+    }
+  });
+
   Pebble.addEventListener('webviewclosed', function(e) {
     if (e && e.response) {
       try {
-        var decoded = decodeURIComponent(e.response);
-        var data = JSON.parse(decoded);
-        if (data.token) {
-          var expiresIn = data.expiresIn || 3600;
-          saveToken(data.token, expiresIn, data.clientId, data.refreshToken);
-          console.log('[playback] Token and Refresh Token saved');
-          if (onAuthChange) onAuthChange(true);
-        }
+        // The app percent-decodes the close data once before handing it
+        // over, so it should already be JSON; fall back to decoding for
+        // older app versions that pass it through encoded.
+        var data;
+        try { data = JSON.parse(e.response); }
+        catch (ex1) { data = JSON.parse(decodeURIComponent(e.response)); }
+        handleTokenData(data);
       } catch (ex) {
         console.log('[playback] Config parse error: ' + ex.message);
       }

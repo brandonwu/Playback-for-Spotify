@@ -66,6 +66,53 @@
       return clientIdInput.value.trim() || sessionStorage.getItem('pkce_client_id') || DEFAULT_CLIENT_ID;
     }
 
+    // --- Pebble settings-page bridge ---
+    // When opened as the app's configPage, the Pebble app injects a Pebble
+    // object that can message PKJS directly and get a reply confirming the
+    // save. In a regular browser (or the legacy webview) it is absent and
+    // we fall back to the pebblejs://close response.
+    var pebbleBridgeReady = false;
+    function hasPebbleBridge() {
+      return typeof Pebble !== 'undefined' && Pebble.sendMessage && Pebble.addEventListener;
+    }
+    if (hasPebbleBridge()) {
+      Pebble.addEventListener('ready', function(e) {
+        if (e.target !== 'pkjs') return;
+        pebbleBridgeReady = true;
+        Pebble.sendMessage('pkjs', { type: 'getState' }).then(function(state) {
+          if (state && state.clientId && !clientIdInput.value) {
+            clientIdInput.value = state.clientId;
+          }
+          if (state && state.authenticated) {
+            document.getElementById('status').textContent = 'Already connected to Spotify. Paste a new token to reconnect.';
+          }
+        }).catch(function() {});
+      });
+    }
+
+    // Save via the bridge when available (page stays open showing the
+    // result); otherwise close with the legacy response payload.
+    function saveTokenResult(result) {
+      if (hasPebbleBridge() && pebbleBridgeReady) {
+        document.getElementById('status').textContent = 'Saving token...';
+        var message = { type: 'saveToken' };
+        for (var k in result) message[k] = result[k];
+        Pebble.sendMessage('pkjs', message).then(function(reply) {
+          if (reply && reply.ok) {
+            document.getElementById('status').textContent = 'Saved! Spotify is connected — you can close this page.';
+            document.getElementById('tokenPaste').value = '';
+          } else {
+            document.getElementById('status').textContent = 'App rejected the token. Check it and try again.';
+          }
+        }).catch(function(err) {
+          document.getElementById('status').textContent = 'Save failed: ' + (err && err.message ? err.message : err);
+        });
+      } else {
+        document.getElementById('status').textContent = 'Token accepted, returning to Pebble...';
+        window.location.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(result));
+      }
+    }
+
     // --- Manual token paste ---
     // Accepts: the JSON token response shown after login in a regular
     // browser, a full pebblejs://close#... link, URL-encoded JSON, raw
@@ -107,8 +154,7 @@
       try {
         var result = parsePastedToken(document.getElementById('tokenPaste').value);
         if (!result.clientId) throw new Error('Enter your Client ID above too — refresh needs it');
-        document.getElementById('status').textContent = 'Token accepted, returning to Pebble...';
-        window.location.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify(result));
+        saveTokenResult(result);
       } catch (e) {
         document.getElementById('status').textContent = e.message;
       }
@@ -172,6 +218,12 @@
               '<button class="btn secondary" id="copyTokenBtn">Copy token response</button>';
             var ta = document.getElementById('tokenResponse');
             ta.value = result;
+            document.querySelector('#action a.btn').onclick = function(ev) {
+              if (hasPebbleBridge() && pebbleBridgeReady) {
+                ev.preventDefault();
+                saveTokenResult(JSON.parse(result));
+              }
+            };
             document.getElementById('copyTokenBtn').onclick = function() {
               ta.select();
               if (navigator.clipboard && navigator.clipboard.writeText) {

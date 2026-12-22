@@ -79,12 +79,14 @@
         "parameters": {
           "domains": [
             "spotify.com",
-            "scdn.co"
+            "scdn.co",
+            "brandonwu.github.io"
           ]
         },
-        "reason": "To control Spotify playback and fetch album art",
+        "reason": "To control Spotify playback, fetch album art, and load the login page",
         "required": true
       }
-    ]
+    ],
+    "configPage": "https://brandonwu.github.io/Playback-for-Spotify/"
   }
 }
