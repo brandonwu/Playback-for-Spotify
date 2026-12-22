@@ -27,7 +27,9 @@
       "watchface": false,
       "iconResourceId": "IMAGE_MENU_ICON"
     },
-    "capabilities": ["configurable"],
+    "capabilities": [
+      "configurable"
+    ],
     "messageKeys": {
       "ImageWidth": 0,
       "ImageHeight": 1,
@@ -70,6 +72,19 @@
           "file": "icon.png"
         }
       ]
-    }
+    },
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": {
+          "domains": [
+            "spotify.com",
+            "scdn.co"
+          ]
+        },
+        "reason": "To control Spotify playback and fetch album art",
+        "required": true
+      }
+    ]
   }
 }

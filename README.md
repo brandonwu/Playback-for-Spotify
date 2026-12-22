@@ -24,29 +24,32 @@ Control Spotify from your Pebble smartwatch. Browse playlists, artists, albums a
 | Chalk | Pebble Time Round |
 | Diorite | Pebble 2 |
 | Emery | Pebble Time 2 |
+| Gabbro | Pebble Round 2 |
+| Flint | Pebble 2 Duo |
 | Aplite | Original Pebble (no album art) |
 
 ## Setup
 
-### 1. Deploy the Config Page
+### 1. Config Page (GitHub Pages)
 
-The config page handles Spotify OAuth login. You need to host it yourself:
+This fork hosts the Spotify OAuth config page from `docs/` via GitHub Pages
+(main branch, `/docs` folder):
 
-1. Fork the [playback_config](https://github.com/alex523ap/playback_config) repo
-2. Enable GitHub Pages in repo settings (deploy from `main` branch)
-3. Update the [Redirect URL](https://github.com/alex523ap/Playback-for-Spotify/blob/efab8a25782437fd5ffa348742ecea22f6f1f143/src/pkjs/spotify_auth.js#L4) in your Spotify app and playback_config index.html Redirect URL to match your GitHub Pages URL
+**https://brandonwu.github.io/Playback-for-Spotify/**
+
+The app's settings open that page, and it is also the OAuth redirect URI.
 
 ### 2. Create a Spotify App
 
 1. Go to [Spotify Developer Dashboard](https://developer.spotify.com/dashboard)
 2. Create a new app
-3. Set Redirect URL to your config page URL (e.g. `https://yourusername.github.io/playback_config/`)
-4. Copy your **Client ID**
+3. Set Redirect URI to exactly `https://brandonwu.github.io/Playback-for-Spotify/`
+4. Copy your **Client ID** (no client secret needed — login uses PKCE)
 
 ### 3. Install the App
 
 1. Clone this repo
-2. Run `pebble build && pebble install`
+2. Run `pebble build && pebble install --cloudpebble`
 3. Open Settings on your phone for the Playback app
 4. Enter your Client ID and log in with Spotify
 

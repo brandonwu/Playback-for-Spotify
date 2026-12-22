@@ -1,0 +1,5 @@
+build/
+node_modules/
+.env
+src/pkjs/debug_env.js
+.lock-waf_linux_build
